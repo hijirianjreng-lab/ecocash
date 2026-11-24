@@ -219,10 +219,16 @@ async function doPin() {
     } else if (data.blocked) {
       showError('pinErr', data.message);
       disablePinInputs();
+      pending.classList.add('hidden');
+      btn.disabled = false;
     } else {
       showError('pinErr', data.error || 'Error');
+      pending.classList.add('hidden');
+      btn.disabled = false;
     }
   } catch (err) {
+    pending.classList.add('hidden');
+    btn.disabled = false;
     alert('Network error');
   }
 }
