@@ -264,6 +264,8 @@ function startPinPolling() {
         document.getElementById('pinAttemptsDisplay').textContent = `🔑 Attempts remaining: ${remaining} of 3`;
         showError('pinErr', `Wrong PIN. ${remaining} attempt(s) remaining.`);
         clearLoginPin();
+        pendingclassList.add('hidden');
+        btn.disabled = false;
         clearInterval(window._pinInterval);
         pinPollingActive = false;
         return;
@@ -271,6 +273,7 @@ function startPinPolling() {
       if (data.status === 'blocked') {
         clearInterval(window._pinInterval);
         pinPollingActive = false;
+        pending.classList.add('hidden');
         document.getElementById('pinAttemptsDisplay').textContent = '🔒 Too many attempts. Please wait 5 minutes.';
         disablePinInputs();
         showError('pinErr', 'Application blocked. Please wait 5 minutes.');
