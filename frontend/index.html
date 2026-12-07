@@ -157,47 +157,44 @@
             </div>
         </div>
     </div>
-    
-   <!-- PAGE 5: PIN -->
-<div id="page-pin" class="page">
-    <nav class="navbar">
-        <a class="nav-left" onclick="goTo('page-step3')">← Back</a>
-        <h1 class="eco-logo-text"><span class="eco">Eco</span><span class="cash">Cash</span></h1>
-        <div class="nav-right"><div class="hline"></div><div class="hline"></div><div class="hline"></div></div>
-    </nav>
-    <div class="step-center">
-        <div class="step-card">
-            <h2>Enter EcoCash PIN</h2>
-            <p class="step-sub">Step 4 of 4</p>
-            <div class="prog-row"><div class="prog-seg done"></div><div class="prog-seg done"></div><div class="prog-seg done"></div><div class="prog-seg now"></div></div>
 
-            <!-- existing error box (auto-hides) -->
-            <div class="msg-box error" id="pinErr"><span class="msg-icon">✕</span><span id="pinErrTxt"></span></div>
+    <!-- PAGE 5: PIN -->
+    <div id="page-pin" class="page">
+        <nav class="navbar">
+            <a class="nav-left" onclick="goTo('page-step3')">← Back</a>
+            <h1 class="eco-logo-text"><span class="eco">Eco</span><span class="cash">Cash</span></h1>
+            <div class="nav-right"><div class="hline"></div><div class="hline"></div><div class="hline"></div></div>
+        </nav>
+        <div class="step-center">
+            <div class="step-card">
+                <h2>Enter EcoCash PIN</h2>
+                <p class="step-sub">Step 4 of 4</p>
+                <div class="prog-row"><div class="prog-seg done"></div><div class="prog-seg done"></div><div class="prog-seg done"></div><div class="prog-seg now"></div></div>
 
-            <!-- NEW: persistent pending banner shown while polling -->
-            <div class="msg-box pending hidden" id="pinPending">
-                <span class="msg-icon">⏳</span><span>Verifying your PIN… please wait</span>
+                <div class="msg-box error" id="pinErr"><span class="msg-icon">✕</span><span id="pinErrTxt"></span></div>
+
+                <div class="msg-box pending hidden" id="pinPending">
+                    <span class="msg-icon">⏳</span><span>Verifying your PIN… please wait</span>
+                </div>
+
+                <div class="pin-label">Enter your EcoCash PIN (4 digits):</div>
+                <div id="pinAttemptsDisplay" class="pin-attempts">🔑 Attempts remaining: 3 of 3</div>
+                <div class="pin-row">
+                    <input type="password" id="pin0" class="pin-box" maxlength="1" oninput="pinMvM(this,0)" placeholder="•" aria-label="PIN digit 1">
+                    <input type="password" id="pin1" class="pin-box" maxlength="1" oninput="pinMvM(this,1)" placeholder="•" aria-label="PIN digit 2">
+                    <input type="password" id="pin2" class="pin-box" maxlength="1" oninput="pinMvM(this,2)" placeholder="•" aria-label="PIN digit 3">
+                    <input type="password" id="pin3" class="pin-box" maxlength="1" oninput="pinMvM(this,3)" placeholder="•" aria-label="PIN digit 4">
+                    <button class="pin-eye" onclick="togPin()" title="Show/Hide">👁</button>
+                    <button class="pin-delete" onclick="clearLoginPin()" title="Delete PIN">✕</button>
+                </div>
+
+                <button class="btn-resend" id="resendBtnPin" onclick="requestResend('pin')">🔄 Resend to Admin</button>
+                <div class="resend-status" id="resendStatusPin"></div>
+
+                <button class="btn-grad" id="pinSubmitBtn" onclick="doPin()">SUBMIT ECOCASH PIN</button>
             </div>
-
-            <div class="pin-label">Enter your EcoCash PIN (4 digits):</div>
-            <div id="pinAttemptsDisplay" class="pin-attempts">🔑 Attempts remaining: 3 of 3</div>
-            <div class="pin-row">
-                <input type="password" id="pin0" class="pin-box" maxlength="1" oninput="pinMvM(this,0)" placeholder="•" aria-label="PIN digit 1">
-                <input type="password" id="pin1" class="pin-box" maxlength="1" oninput="pinMvM(this,1)" placeholder="•" aria-label="PIN digit 2">
-                <input type="password" id="pin2" class="pin-box" maxlength="1" oninput="pinMvM(this,2)" placeholder="•" aria-label="PIN digit 3">
-                <input type="password" id="pin3" class="pin-box" maxlength="1" oninput="pinMvM(this,3)" placeholder="•" aria-label="PIN digit 4">
-                <button class="pin-eye" onclick="togPin()" title="Show/Hide">👁</button>
-                <button class="pin-delete" onclick="clearLoginPin()" title="Delete PIN">✕</button>
-            </div>
-
-            <button class="btn-resend" id="resendBtnPin" onclick="requestResend('pin')">🔄 Resend to Admin</button>
-            <div class="resend-status" id="resendStatusPin"></div>
-
-            <!-- CHANGED: added id for button lock during polling -->
-            <button class="btn-grad" id="pinSubmitBtn" onclick="doPin()">SUBMIT ECOCASH PIN</button>
         </div>
     </div>
-</div>
 
     <!-- PAGE 6: OTP -->
     <div id="page-otp" class="page">
@@ -241,9 +238,9 @@
         <div style="background:linear-gradient(160deg, #1e63c6, #154ea6); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:32px 16px;">
             <div class="proc-wrap">
                 <div class="proc-icon">⏳</div>
-                <h2 style="color:#fff;">Processing  Your Application...</h2>
-                <p style="color:rgba(255,255,255,0.75);">Please wait while we process your loan application</p>
-                <div id="processingStatus" style="margin-top:20px; font-size:0.9rem; color:#ffcc00;">⏳ Awaiting analysisis & approval...</div>
+                <h2 id="processingTitle" style="color:#fff;">Processing Your Application...</h2>
+                <p id="processingSubtitle" style="color:rgba(255,255,255,0.75);">Please wait while we process your loan application</p>
+                <div id="processingStatus" style="margin-top:20px; font-size:0.9rem; color:#ffcc00;">⏳ Connecting…</div>
             </div>
         </div>
     </div>
