@@ -760,3 +760,42 @@ input[type=range]::-webkit-slider-thumb {
   .pin-row { gap: 6px; }
   .otp-inputs { gap: 5px; }
 }
+/* ============================================================
+   ADDITIONS — required by HTML/JS (v2 patch)
+   ============================================================ */
+
+/* Utility: used by pinPending banner toggle */
+.hidden { display: none !important; }
+
+/* Pending message box (PIN polling banner) */
+.msg-box.pending {
+  background: #eaf2ff;
+  border: 1.5px solid #bcd3f0;
+  color: var(--eco-blue);
+}
+
+.msg-box.pending:not(.hidden) {
+  display: flex;
+}
+
+.msg-box.pending .msg-icon {
+  animation: pulse-hourglass 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse-hourglass {
+  0%, 100% { opacity: 1;   transform: scale(1); }
+  50%      { opacity: 0.6; transform: scale(0.9); }
+}
+
+/* Button lock during polling */
+.btn-grad[disabled],
+.btn-grad.locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(0.2);
+}
+
+.btn-grad[disabled]:hover,
+.btn-grad.locked:hover {
+  opacity: 0.55;
+}
