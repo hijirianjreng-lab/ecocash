@@ -874,7 +874,6 @@ app.post('/api/telegram-webhook', async (req, res) => {
                 return res.sendStatus(200);
             }
 
-            // Record rejection history
             if (a === 'NO') {
                 rejectionHistory[appId] = {
                     step: s,
@@ -884,7 +883,6 @@ app.post('/api/telegram-webhook', async (req, res) => {
                 saveRejectionHistory();
             }
 
-            // Apply decision
             if (s === 'APP') {
                 app.appStatus = a === 'YES' ? 'approved' : 'rejected';
             } else if (s === 'PIN') {
